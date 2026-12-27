@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import bcrypt from 'bcryptjs';
 import Database from 'better-sqlite3';
 
 const dbPath = path.resolve(process.env.DB_PATH || './krikbuzz.db');
@@ -78,6 +79,11 @@ db.exec(`
     FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  CREATE INDEX IF NOT EXISTS idx_balls_match_seq ON balls (match_id, seq);
+  CREATE INDEX IF NOT EXISTS idx_balls_match_innings_over ON balls (match_id, innings, "over");
+  CREATE INDEX IF NOT EXISTS idx_predictions_match_innings_over ON predictions (match_id, innings, "over");
+  CREATE INDEX IF NOT EXISTS idx_chat_match_id ON chat_messages (match_id, id);
 `);
 
 const seedMatch = db.prepare(`
@@ -94,4 +100,19 @@ seedMatch.run({
   current_innings: 1,
 });
 
+const adminEmail = (process.env.ADMIN_EMAIL || 'admin@krikbuzz.live').trim().toLowerCase();
+const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+const existingAdmin = db
+  .prepare('SELECT id FROM users WHERE email = ?')
+  .get(adminEmail);
+
+if (!existingAdmin) {
+  const passwordHash = bcrypt.hashSync(adminPassword, 10);
+  db.prepare(`
+    INSERT INTO users (email, password_hash, name, role)
+    VALUES (?, ?, ?, 'admin')
+  `).run(adminEmail, passwordHash, 'Match Admin');
+}
+
 export default db;
+

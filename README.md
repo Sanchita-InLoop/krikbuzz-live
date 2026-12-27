@@ -2,6 +2,12 @@
 
 Real-time cricket match centre featuring live ball-by-ball WebSocket streaming, gapless reconnect replay, over predictions & leaderboard, rate-limited & AI-moderated fan chat, non-blocking AI commentary, and a grounded "Ask the Match" analyst.
 
+## Live Demo
+- **Frontend:** https://krikbuzz-live-two-lovat.vercel.app
+- **Backend API:** https://krikbuzz-live-1-9ax2.onrender.com
+- **Health Check:** https://krikbuzz-live-1-9ax2.onrender.com/api/health
+- **WebSocket:** `wss://krikbuzz-live-1-9ax2.onrender.com/ws?matchId=demo&since=0`
+
 ## Architecture Overview
 
 ```text
@@ -40,7 +46,7 @@ Express HTTP Server + ws WebSocketServer (noServer: true) (/backend)
 ## Local Setup
 
 ### Prerequisites
-- Node.js 20+ (LTS)
+- Node.js 20 or 22 LTS (avoid Node 26 due to better-sqlite3 native binary compatibility)
 - npm
 
 ### 1. Backend (`/backend`)

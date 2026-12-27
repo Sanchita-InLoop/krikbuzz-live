@@ -107,3 +107,24 @@ Runs `backend/tests/contract.test.js`, covering health checks, signup/login & se
 
 3. **What breaks first at 100,000 concurrent fans?**
    Single-node WebSocket memory/file descriptors and single-writer SQLite throughput (plus in-memory per-process chat rate-limiting state). At that scale, migrate to horizontally scaled stateless WebSocket gateways coordinated via **Redis Pub/Sub** (or Kafka/NATS) for fan-out, **PostgreSQL** with read replicas (or PgBouncer) for writes and queries, Redis-backed distributed rate limiting, and CDN/edge caching for read-heavy endpoints like `/leaderboard` and initial ball snapshots.
+
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full system diagram, data model, core flows, trade-offs, and scaling migration path.
+
+## Feature Status
+
+All mandatory features (M1–M7) are implemented and verified by `backend/tests/contract.test.js` (`npm test` inside `/backend`):
+
+- [x] **M1 — Auth & RBAC:** Signup/login with JWT, bcrypt password hashing, and server-side role enforcement (`403` for fans vs `200` for admins on `POST /api/matches/:id/simulate`).
+- [x] **M2 — Live Match & Scoreboard:** Match listing/detail endpoints with legal-over calculation excluding wides and no-balls, run rate, extras, and wickets.
+- [x] **M3 — Real-Time Ball Streaming & Gapless Replay:** `GET /api/matches/:id/balls?since=<seq>` and `WS /ws?matchId=<id>&since=<seq>` with synchronous replay-before-subscribe and `lastSentSeq` deduplication, verified with a 50-client simultaneous WebSocket broadcast test (< 1s latency, strictly increasing `seq`).
+- [x] **M4 — Over Predictions, Locking & Leaderboard:** Prediction submission (`0-5`, `6-10`, `11+`), started-over locking (`400`), duplicate prevention (`409`), automatic over scoring (`10` exact / `3` adjacent / `0` miss), and live ranked leaderboard.
+- [x] **M5 — Fan Chat, Rate Limiting & Moderation:** Persistent match chat with real-time WS broadcast, per-user sliding-window rate limiting (`5/10s` → `429`), and keyword + Gemini moderation (`422`).
+- [x] **M6 — Non-Blocking AI Commentary:** Async single-line commentary generation via `@google/genai` with deterministic template fallback, persisted to SQLite and streamed as `commentary` WS events without delaying ball delivery.
+- [x] **M7 — Grounded "Ask the Match" Q&A:** `POST /api/matches/:id/ask` feeds deterministic SQL/JS stats JSON to Gemini with strict refusal instructions and deterministic fallback handling for out-of-scope questions.
+
+*(Note: `backend/tests/contract.test.js` runs with `GEMINI_API_KEY=''` to verify deterministic commentary, moderation, and grounded/refusal `/ask` behavior offline without external API flakiness.)*
+
+## AI Usage Log
+
+Google Antigravity and Gemini were used during development to scaffold the Express/SQLite backend and React/Vite/Tailwind frontend, write the contract and 50-client WebSocket test suite (`backend/tests/contract.test.js`), and draft project documentation (`README.md`, `ARCHITECTURE.md`). Final debugging (including pinning `NODE_VERSION=22` for `better-sqlite3` native binary compatibility) and production deployments were configured and verified manually on Render and Vercel.
+
